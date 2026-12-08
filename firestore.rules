@@ -1,0 +1,400 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidDate(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+    function isOptionalDate(d) {
+      return d is string && (d.size() == 0 || (d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+    function isOptionalTime(t) {
+      return t is string && (t.size() == 0 || (t.size() == 5 && t.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')));
+    }
+    function isOptionalDoorLocation(loc) {
+      return loc is string && loc.size() <= 16 && (loc.size() == 0 || loc.matches('^Pintu [1-9]$'));
+    }
+    function isValidReporter(name) {
+      return name is string && name.size() >= 2 && name.size() <= 80;
+    }
+    function isOptionalText(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // --- Entity Validation Blueprints ---
+    // Aplikasi operasional internal BMA Solo dirancang "langsung pakai,
+    // cukup tulis nama pelapor" sesuai konfirmasi pengguna. Seluruh tulis data
+    // dijaga ketat oleh validasi skema, batas panjang/ukuran, transisi status,
+    // imutabilitas timestamp, dan larangan hapus log audit.
+
+    function isValidUnit(data) {
+      return data.keys().hasAll(['code', 'name', 'type', 'order', 'lastStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code', 'name', 'type', 'order', 'lastStatus',
+          'lastCheckedDate', 'lastReporter', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.type in ['forklift', 'genset']
+        && data.order is number && data.order >= 1 && data.order <= 20
+        && data.lastStatus in ['belum', 'layak', 'perhatian', 'rusak']
+        && (!('lastCheckedDate' in data) || isOptionalDate(data.lastCheckedDate))
+        && (!('lastReporter' in data) || isOptionalText(data.lastReporter, 80))
+        && (!('updatedBy' in data) || isOptionalText(data.updatedBy, 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAparUnit(data) {
+      return data.keys().hasAll(['number', 'code', 'location', 'mediaType', 'capacityKg', 'lastStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'number', 'code', 'location', 'mediaType', 'capacityKg', 'expiryDate',
+          'lastStatus', 'lastCheckedDate', 'lastReporter', 'lastNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.number is number && data.number >= 1 && data.number <= 18
+        && data.code is string && data.code.size() == 7 && data.code.matches('^APAR-[0-9]{2}$')
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 100
+        && data.mediaType in ['Powder', 'CO2', 'Foam', 'Liquid']
+        && data.capacityKg is number && data.capacityKg > 0 && data.capacityKg <= 100
+        && (!('expiryDate' in data) || isOptionalDate(data.expiryDate))
+        && data.lastStatus in ['belum', 'layak', 'perhatian', 'rusak']
+        && (!('lastCheckedDate' in data) || isOptionalDate(data.lastCheckedDate))
+        && (!('lastReporter' in data) || isOptionalText(data.lastReporter, 80))
+        && (!('lastNotes' in data) || isOptionalText(data.lastNotes, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInspection(data) {
+      return data.keys().hasAll([
+          'category', 'targetId', 'targetName', 'date',
+          'overallStatus', 'checklistSummary', 'reporterName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'targetId', 'targetName', 'date',
+          'overallStatus', 'hourMeter', 'checklistSummary', 'notes', 'reporterName', 'createdAt'
+        ])
+        && data.category in ['forklift', 'genset', 'building', 'apar', 'cleaning']
+        && isValidId(data.targetId) && data.targetId.size() <= 64
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 100
+        && isValidDate(data.date)
+        && data.overallStatus in ['layak', 'perhatian', 'rusak']
+        && (!('hourMeter' in data) || isOptionalText(data.hourMeter, 40))
+        && data.checklistSummary is list
+        && data.checklistSummary.size() >= 1 && data.checklistSummary.size() <= 20
+        && data.checklistSummary[0] is string && data.checklistSummary[0].size() <= 120
+        && (!('notes' in data) || isOptionalText(data.notes, 500))
+        && isValidReporter(data.reporterName)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFuelLog(data) {
+      return data.keys().hasAll([
+          'unitId', 'unitName', 'unitType', 'date', 'liters', 'reporterName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'unitId', 'unitName', 'unitType', 'date', 'liters', 'hourMeter', 'operatingHours', 'notes', 'reporterName', 'createdAt'
+        ])
+        && isValidId(data.unitId) && data.unitId.size() <= 64
+        && data.unitName is string && data.unitName.size() >= 1 && data.unitName.size() <= 80
+        && data.unitType in ['forklift', 'genset']
+        && isValidDate(data.date)
+        && data.liters is number && data.liters > 0 && data.liters <= 2000
+        && (!('hourMeter' in data) || isOptionalText(data.hourMeter, 40))
+        && (!('operatingHours' in data) || (data.operatingHours is number && data.operatingHours >= 0 && data.operatingHours <= 500))
+        && (!('notes' in data) || isOptionalText(data.notes, 300))
+        && isValidReporter(data.reporterName)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLoadingQueue(data) {
+      return data.keys().hasAll([
+          'queueNumber', 'date', 'activityType', 'plateNumber', 'driverName',
+          'status', 'hasPhoto', 'reporterName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'queueNumber', 'date', 'activityType', 'plateNumber', 'driverName',
+          'customerName', 'deliveryOrderNo', 'doorLocation', 'arrivalTime', 'departureTime', 'securityOfficer',
+          'status', 'hasPhoto', 'notes', 'reporterName',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.queueNumber is string && data.queueNumber.size() >= 2 && data.queueNumber.size() <= 16
+        && isValidDate(data.date)
+        && data.activityType in ['bongkar', 'muat']
+        && data.plateNumber is string && data.plateNumber.size() >= 3 && data.plateNumber.size() <= 24
+        && data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 80
+        && (!('customerName' in data) || isOptionalText(data.customerName, 100))
+        && (!('deliveryOrderNo' in data) || isOptionalText(data.deliveryOrderNo, 60))
+        && (!('doorLocation' in data) || isOptionalDoorLocation(data.doorLocation))
+        && (!('arrivalTime' in data) || isOptionalTime(data.arrivalTime))
+        && (!('departureTime' in data) || isOptionalTime(data.departureTime))
+        && (!('securityOfficer' in data) || isOptionalText(data.securityOfficer, 80))
+        && data.status in ['menunggu', 'proses', 'selesai']
+        && data.hasPhoto is bool
+        && (!('notes' in data) || isOptionalText(data.notes, 300))
+        && isValidReporter(data.reporterName)
+        && (!('updatedBy' in data) || isOptionalText(data.updatedBy, 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeliveryPhoto(data) {
+      return data.keys().hasAll(['queueId', 'imageData', 'mimeType', 'createdAt'])
+        && data.keys().hasOnly(['queueId', 'imageData', 'mimeType', 'createdAt'])
+        && isValidId(data.queueId)
+        && data.imageData is string && data.imageData.size() >= 30 && data.imageData.size() <= 450000
+        && data.imageData.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+        && data.mimeType in ['image/jpeg', 'image/webp', 'image/png']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmailLog(data) {
+      return data.keys().hasAll([
+          'reportDate', 'sentBy', 'status', 'inspectionCount', 'fuelLiters', 'queueCount', 'sentAt'
+        ])
+        && data.keys().hasOnly([
+          'reportDate', 'recipientDomain', 'sentBy', 'status',
+          'inspectionCount', 'fuelLiters', 'queueCount', 'sentAt'
+        ])
+        && isValidDate(data.reportDate)
+        && (!('recipientDomain' in data) || isOptionalText(data.recipientDomain, 120))
+        && isValidReporter(data.sentBy)
+        && data.status in ['sent', 'failed']
+        && data.inspectionCount is number && data.inspectionCount >= 0 && data.inspectionCount <= 5000
+        && data.fuelLiters is number && data.fuelLiters >= 0 && data.fuelLiters <= 100000
+        && data.queueCount is number && data.queueCount >= 0 && data.queueCount <= 5000
+        && data.sentAt is timestamp;
+    }
+
+    function isValidFuelStock(data) {
+      return data.keys().hasAll(['currentLiters', 'capacityLiters', 'minThresholdLiters', 'updatedAt'])
+        && data.keys().hasOnly([
+          'currentLiters', 'capacityLiters', 'minThresholdLiters', 'lastNote', 'updatedBy', 'updatedAt'
+        ])
+        && data.currentLiters is number && data.currentLiters >= 0 && data.currentLiters <= 100000
+        && data.capacityLiters is number && data.capacityLiters >= 100 && data.capacityLiters <= 100000
+        && data.minThresholdLiters is number && data.minThresholdLiters >= 0 && data.minThresholdLiters <= 50000
+        && (!('lastNote' in data) || isOptionalText(data.lastNote, 200))
+        && (!('updatedBy' in data) || isOptionalText(data.updatedBy, 80))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoleId(roleId) {
+      return roleId in ['satpam', 'operator_forklift', 'kerani', 'ob', 'admin', 'kepala_gudang'];
+    }
+
+    function isValidRoleAccount(data) {
+      return data.keys().hasAll(['role', 'passwordHash', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['role', 'passwordHash', 'encryptedPassword', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidRoleId(data.role)
+        && data.passwordHash is string
+        && data.passwordHash.size() >= 80
+        && data.passwordHash.size() <= 220
+        && data.passwordHash.matches('^scrypt\\$[0-9a-f]{32}\\$[0-9a-f]{128}$')
+        && (!('encryptedPassword' in data) || (
+          data.encryptedPassword is string
+          && data.encryptedPassword.size() <= 512
+          && (data.encryptedPassword.size() == 0 || data.encryptedPassword.matches('^gcm\\$[0-9a-f]{24}\\$[0-9a-f]{32}\\$[0-9a-f]+$'))
+        ))
+        && isValidReporter(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /units/{unitId} {
+      allow get: if isValidId(unitId);
+      allow list: if resource.data.order >= 1 && resource.data.order <= 20;
+      allow create: if isValidId(unitId)
+        && unitId in ['forklift-1', 'forklift-2', 'forklift-3', 'forklift-4', 'genset-1']
+        && isValidUnit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(unitId)
+        && isValidUnit(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().code == existing().code
+        && incoming().type == existing().type
+        && incoming().order == existing().order
+        && incoming().updatedAt == request.time
+        && (
+          (existing().type == 'forklift'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedBy', 'updatedAt'])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastStatus', 'lastCheckedDate', 'lastReporter', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /apar_units/{aparId} {
+      allow get: if isValidId(aparId);
+      allow list: if resource.data.number >= 1 && resource.data.number <= 18;
+      allow create: if isValidId(aparId)
+        && aparId.matches('^apar-(0[1-9]|1[0-8])$')
+        && isValidAparUnit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(aparId)
+        && isValidAparUnit(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().number == existing().number
+        && incoming().code == existing().code
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['location', 'mediaType', 'capacityKg', 'expiryDate', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastStatus', 'lastCheckedDate', 'lastReporter', 'lastNotes', 'expiryDate', 'location', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /inspections/{inspectionId} {
+      allow get: if isValidId(inspectionId);
+      allow list: if resource.data.date >= '2020-01-01' && resource.data.date <= '2099-12-31';
+      allow create: if isValidId(inspectionId)
+        && isValidInspection(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(inspectionId)
+        && isValidInspection(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().date == existing().date
+        && incoming().category == existing().category
+        && incoming().targetId == existing().targetId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'overallStatus', 'hourMeter', 'notes', 'reporterName'
+        ]);
+      allow delete: if isValidId(inspectionId);
+    }
+
+    match /fuel_logs/{fuelLogId} {
+      allow get: if isValidId(fuelLogId);
+      allow list: if resource.data.date >= '2020-01-01' && resource.data.date <= '2099-12-31';
+      allow create: if isValidId(fuelLogId)
+        && isValidFuelLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(fuelLogId)
+        && isValidFuelLog(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().date == existing().date
+        && incoming().unitId == existing().unitId
+        && incoming().unitType == existing().unitType
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'liters', 'hourMeter', 'operatingHours', 'notes', 'reporterName'
+        ]);
+      allow delete: if isValidId(fuelLogId);
+    }
+
+    match /loading_queue/{queueId} {
+      allow get: if isValidId(queueId);
+      allow list: if resource.data.date >= '2020-01-01' && resource.data.date <= '2099-12-31';
+      allow create: if isValidId(queueId)
+        && isValidLoadingQueue(incoming())
+        && (
+          incoming().activityType == 'bongkar'
+          || (
+            'customerName' in incoming()
+            && incoming().customerName is string
+            && incoming().customerName.size() >= 2
+            && incoming().customerName.size() <= 100
+          )
+        )
+        && incoming().status == 'menunggu'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(queueId)
+        && isValidLoadingQueue(incoming())
+        && existing().status != 'selesai'
+        && incoming().createdAt == existing().createdAt
+        && incoming().queueNumber == existing().queueNumber
+        && incoming().date == existing().date
+        && incoming().updatedAt == request.time
+        && (
+          (
+            ((existing().status == 'menunggu' && incoming().status in ['proses', 'selesai'])
+              || (existing().status == 'proses' && incoming().status == 'selesai'))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'departureTime', 'updatedBy', 'updatedAt', 'notes'])
+          ) ||
+          (
+            existing().hasPhoto == false
+            && incoming().hasPhoto == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hasPhoto', 'updatedBy', 'updatedAt'])
+          ) ||
+          (
+            (
+              incoming().activityType == 'bongkar'
+              || (
+                'customerName' in incoming()
+                && incoming().customerName is string
+                && incoming().customerName.size() >= 2
+                && incoming().customerName.size() <= 100
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'activityType', 'plateNumber', 'driverName', 'customerName',
+              'deliveryOrderNo', 'doorLocation', 'arrivalTime', 'departureTime', 'securityOfficer',
+              'notes', 'reporterName', 'updatedBy', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(queueId);
+    }
+
+    match /delivery_photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if false;
+      allow create: if isValidId(photoId)
+        && isValidDeliveryPhoto(incoming())
+        && incoming().queueId == photoId
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/loading_queue/$(photoId));
+      allow update: if false;
+      allow delete: if isValidId(photoId);
+    }
+
+    match /email_logs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if resource.data.reportDate >= '2020-01-01' && resource.data.reportDate <= '2099-12-31';
+      allow create: if isValidId(logId)
+        && isValidEmailLog(incoming())
+        && incoming().sentAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /fuel_stock/{stockId} {
+      allow get: if stockId == 'main';
+      allow list: if false;
+      allow create: if stockId == 'main'
+        && isValidFuelStock(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if stockId == 'main'
+        && isValidFuelStock(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /role_accounts/{roleId} {
+      allow get: if isValidRoleId(roleId);
+      allow list: if false;
+      allow create: if isValidRoleId(roleId)
+        && isValidRoleAccount(incoming())
+        && incoming().role == roleId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidRoleId(roleId)
+        && isValidRoleAccount(incoming())
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Operasional BMA Solo",
+  "description": "Aplikasi pengecekan harian forklift, genset, kelayakan bangunan, 18 unit APAR, kebersihan gudang, antrian bongkar muat dengan foto surat jalan, dan rekap email harian ke Kepala Gudang.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

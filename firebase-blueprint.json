@@ -1,0 +1,453 @@
+{
+  "entities": {
+    "Unit": {
+      "title": "Unit Peralatan",
+      "description": "Data master unit operasional (4 Forklift, 1 Genset). Nama Forklift dapat diedit.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["forklift", "genset"]
+        },
+        "order": {
+          "type": "number"
+        },
+        "lastStatus": {
+          "type": "string",
+          "enum": ["belum", "layak", "perhatian", "rusak"]
+        },
+        "lastCheckedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "lastReporter": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "name", "type", "order", "lastStatus", "createdAt", "updatedAt"]
+    },
+    "AparUnit": {
+      "title": "Unit APAR",
+      "description": "Data master 18 unit APAR gudang BMA Solo (APAR-01 s/d APAR-18).",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "number"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^APAR-[0-9]{2}$"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["Powder", "CO2", "Foam", "Liquid"]
+        },
+        "capacityKg": {
+          "type": "number"
+        },
+        "expiryDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "lastStatus": {
+          "type": "string",
+          "enum": ["belum", "layak", "perhatian", "rusak"]
+        },
+        "lastCheckedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "lastReporter": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lastNotes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["number", "code", "location", "mediaType", "capacityKg", "lastStatus", "createdAt", "updatedAt"]
+    },
+    "Inspection": {
+      "title": "Laporan Pengecekan",
+      "description": "Catatan hasil checklist harian untuk forklift, genset, bangunan, APAR, dan kebersihan.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["forklift", "genset", "building", "apar", "cleaning"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "overallStatus": {
+          "type": "string",
+          "enum": ["layak", "perhatian", "rusak"]
+        },
+        "hourMeter": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "checklistSummary": {
+          "type": "array",
+          "description": "Daftar ringkas hasil item checklist (format string: 'Label: status', maks 20 item)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["category", "targetId", "targetName", "date", "overallStatus", "checklistSummary", "reporterName", "createdAt"]
+    },
+    "FuelLog": {
+      "title": "Catatan Isi Solar",
+      "description": "Riwayat pengisian solar untuk Forklift dan Genset.",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "unitType": {
+          "type": "string",
+          "enum": ["forklift", "genset"]
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "liters": {
+          "type": "number"
+        },
+        "hourMeter": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "operatingHours": {
+          "type": "number",
+          "description": "Durasi jam jalan unit secara manual (opsional, 0-500 jam)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["unitId", "unitName", "unitType", "date", "liters", "reporterName", "createdAt"]
+    },
+    "LoadingQueue": {
+      "title": "Antrian Bongkar Muat",
+      "description": "Daftar antrian kendaraan bongkar muat harian dengan lokasi Pintu 1 s/d Pintu 9.",
+      "type": "object",
+      "properties": {
+        "queueNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "activityType": {
+          "type": "string",
+          "enum": ["bongkar", "muat"]
+        },
+        "plateNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "deliveryOrderNo": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "doorLocation": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^$|^Pintu [1-9]$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["menunggu", "proses", "selesai"]
+        },
+        "hasPhoto": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["queueNumber", "date", "activityType", "plateNumber", "driverName", "status", "hasPhoto", "reporterName", "createdAt", "updatedAt"]
+    },
+    "DeliveryPhoto": {
+      "title": "Foto Surat Jalan",
+      "description": "Foto surat jalan terkompresi yang disimpan terpisah dari daftar antrian agar hemat kuota baca.",
+      "type": "object",
+      "properties": {
+        "queueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imageData": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 450000
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/webp", "image/png"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["queueId", "imageData", "mimeType", "createdAt"]
+    },
+    "EmailLog": {
+      "title": "Riwayat Kirim Email",
+      "description": "Log pengiriman rekap laporan harian ke Kepala Gudang via SMTP.",
+      "type": "object",
+      "properties": {
+        "reportDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "recipientDomain": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sentBy": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "failed"]
+        },
+        "inspectionCount": {
+          "type": "number"
+        },
+        "fuelLiters": {
+          "type": "number"
+        },
+        "queueCount": {
+          "type": "number"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reportDate", "sentBy", "status", "inspectionCount", "fuelLiters", "queueCount", "sentAt"]
+    },
+    "FuelStock": {
+      "title": "Stok Tangki Solar",
+      "description": "Dokumen singleton (main) untuk memantau sisa stok solar tangki utama.",
+      "type": "object",
+      "properties": {
+        "currentLiters": {
+          "type": "number"
+        },
+        "capacityLiters": {
+          "type": "number"
+        },
+        "minThresholdLiters": {
+          "type": "number"
+        },
+        "lastNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["currentLiters", "capacityLiters", "minThresholdLiters", "updatedAt"]
+    },
+    "RoleAccount": {
+      "title": "Kredensial Akun Jabatan",
+      "description": "Hash scrypt password dan ciphertext AES-256-GCM (tanpa plaintext) untuk masing-masing akun jabatan.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["satpam", "operator_forklift", "kerani", "ob", "admin", "kepala_gudang"]
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 80,
+          "maxLength": 220,
+          "pattern": "^scrypt\\$[0-9a-f]{32}\\$[0-9a-f]{128}$"
+        },
+        "encryptedPassword": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^gcm\\$[0-9a-f]{24}\\$[0-9a-f]{32}\\$[0-9a-f]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "passwordHash", "updatedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/units/{unitId}": {
+      "schema": { "$ref": "#/entities/Unit" },
+      "description": "Master unit Forklift (4) dan Genset (1)."
+    },
+    "/apar_units/{aparId}": {
+      "schema": { "$ref": "#/entities/AparUnit" },
+      "description": "Master 18 unit APAR (APAR-01 s/d APAR-18)."
+    },
+    "/inspections/{inspectionId}": {
+      "schema": { "$ref": "#/entities/Inspection" },
+      "description": "Seluruh laporan pengecekan harian lintas kategori."
+    },
+    "/fuel_logs/{fuelLogId}": {
+      "schema": { "$ref": "#/entities/FuelLog" },
+      "description": "Catatan pengisian solar untuk forklift dan genset."
+    },
+    "/loading_queue/{queueId}": {
+      "schema": { "$ref": "#/entities/LoadingQueue" },
+      "description": "Daftar antrian bongkar muat harian dengan lokasi Pintu 1 s/d Pintu 9."
+    },
+    "/delivery_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/DeliveryPhoto" },
+      "description": "Dokumen foto surat jalan terkompresi yang dimuat on-demand."
+    },
+    "/email_logs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Riwayat pengiriman email rekap harian ke Kepala Gudang."
+    },
+    "/fuel_stock/{stockId}": {
+      "schema": { "$ref": "#/entities/FuelStock" },
+      "description": "Stok tangki solar utama (dokumen tunggal /fuel_stock/main)."
+    },
+    "/role_accounts/{roleId}": {
+      "schema": { "$ref": "#/entities/RoleAccount" },
+      "description": "Hash dan vault terenkripsi password per jabatan (satpam, operator_forklift, kerani, ob, admin, kepala_gudang)."
+    }
+  }
+}
